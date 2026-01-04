@@ -51,4 +51,6 @@ private:
 	IMainFrame* m_pFrame;
 	RegistrySearcher m_Searcher;
 	CProgressBarCtrl m_Progress;
+	bool m_HaveWholeStringsRestore{ false };
+	bool m_WholeStringsRestore{ false };
 };

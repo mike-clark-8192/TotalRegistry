@@ -94,6 +94,7 @@
 #define IDC_APPEND                      1019
 #define IDC_SAVE                        1020
 #define IDC_LOAD                        1021
+#define IDC_SEARCH_REGEX                1022
 #define IDC_NAME                        1023
 #define IDC_VALUE                       1024
 #define IDC_STRING                      1025

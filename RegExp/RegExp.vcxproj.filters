@@ -84,6 +84,9 @@
     <ClInclude Include="RegistrySearcher.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Pcre2Regex16.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="IMainFrame.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -216,6 +219,9 @@
       <Filter>Dialogs</Filter>
     </ClCompile>
     <ClCompile Include="RegistrySearcher.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Pcre2Regex16.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="CopyKeyCommand.cpp">

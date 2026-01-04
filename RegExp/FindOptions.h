@@ -10,5 +10,6 @@ enum class FindOptions {
 	MatchCase = 0x20,
 	MatchWholeWords = 0x40,
 	SearchSelected = 0x80,
+	Regex = 0x100,
 };
 DEFINE_ENUM_FLAG_OPERATORS(FindOptions);

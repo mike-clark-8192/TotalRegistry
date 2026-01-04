@@ -80,4 +80,7 @@ private:
 	CListViewCtrl m_List;
 	CProgressBarCtrl m_Progress;
 	std::vector<ListItem> m_Items;
+	uint32_t m_BadUtfCount{ 0 };
+	bool m_HaveWholeStringsRestore{ false };
+	bool m_WholeStringsRestore{ false };
 };

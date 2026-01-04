@@ -17,7 +17,11 @@ Replacement for the Windows built-in *Regedit.exe* tool. Improvements over that 
 
 ## Build instructions
 
-Build the solution file with Visual Studio 2022. Can be built with Visual Studio 2019 as well (change toolset to v142 and C++ compiler version to C++ latest or C++20).
+Build the solution file with Visual Studio (VS 2026 / MSVC v145 toolset).
+
+This repo pulls some native dependencies (WTL/WIL/Detours) via NuGet into `WTLHelper\packages\`. Before your first build, restore them:
+
+`pwsh -File scripts\restore-native-deps.ps1`
 
 ![](https://github.com/zodiacon/RegExp/blob/master/regexp1.png)
 

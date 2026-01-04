@@ -33,8 +33,20 @@ void CFindAllDlg::UpdateUI() {
         CheckDlgButton(IDC_SEARCH_ALL, BST_CHECKED);
     CheckButton(IDC_SEARCH_MATCHWHOLE, options, FindOptions::MatchWholeWords);
     CheckButton(IDC_SEARCH_CASE, options, FindOptions::MatchCase);
+    CheckButton(IDC_SEARCH_REGEX, options, FindOptions::Regex);
     CheckButton(IDC_SEARCH_STD, options, FindOptions::SearchStdRegistry);
     CheckButton(IDC_SEARCH_REAL, options, FindOptions::SearchRealRegistry);
+
+    if (!m_HaveWholeStringsRestore) {
+        m_WholeStringsRestore = (options & FindOptions::MatchWholeWords) == FindOptions::MatchWholeWords;
+        m_HaveWholeStringsRestore = true;
+    }
+
+    bool regex = (options & FindOptions::Regex) == FindOptions::Regex;
+    auto matchWhole = GetDlgItem(IDC_SEARCH_MATCHWHOLE);
+    matchWhole.EnableWindow(!regex);
+    if (regex)
+        CheckDlgButton(IDC_SEARCH_MATCHWHOLE, BST_UNCHECKED);
 }
 
 void CFindAllDlg::Cancel() {
@@ -122,8 +134,19 @@ FindOptions CFindAllDlg::UpdateOptions() {
         options |= FindOptions::SearchStdRegistry;
     if (IsDlgButtonChecked(IDC_SEARCH_REAL))
         options |= FindOptions::SearchRealRegistry;
-    if (IsDlgButtonChecked(IDC_SEARCH_MATCHWHOLE))
-        options |= FindOptions::MatchWholeWords;
+    bool regex = IsDlgButtonChecked(IDC_SEARCH_REGEX) == BST_CHECKED;
+    if (regex) {
+        options |= FindOptions::Regex;
+        if (m_HaveWholeStringsRestore && m_WholeStringsRestore)
+            options |= FindOptions::MatchWholeWords;
+    }
+    else {
+        bool matchWhole = IsDlgButtonChecked(IDC_SEARCH_MATCHWHOLE) == BST_CHECKED;
+        if (matchWhole)
+            options |= FindOptions::MatchWholeWords;
+        m_WholeStringsRestore = matchWhole;
+        m_HaveWholeStringsRestore = true;
+    }
     if (IsDlgButtonChecked(IDC_SEARCH_CASE))
         options |= FindOptions::MatchCase;
 
@@ -175,6 +198,7 @@ LRESULT CFindAllDlg::OnFind(WORD, WORD wID, HWND, BOOL&) {
     GetDlgItem(IDC_FIND).EnableWindow(FALSE);
     GetDlgItem(IDC_CANCEL).EnableWindow();
     m_Progress.ShowWindow(SW_SHOW);
+    m_BadUtfCount = 0;
 
     if (IsDlgButtonChecked(IDC_APPEND) == BST_UNCHECKED) {
         m_Items.clear();
@@ -193,17 +217,30 @@ LRESULT CFindAllDlg::OnFind(WORD, WORD wID, HWND, BOOL&) {
     }
 
     m_Searcher.SetStartKey(m_pFrame->GetCurrentKeyPath());
-    m_Searcher.Find([&](auto path, auto name, auto data) {
-        if (path == nullptr) {
-            PostMessage(WM_SEARCH_COMPLETE, m_Searcher.IsCancelled());
-        }
-        else {
-            ListItem item{ path, name, data };
-            m_Items.push_back(item);
-            m_List.SetItemCountEx(static_cast<int>(m_Items.size()), LVSICF_NOSCROLL | LVSICF_NOINVALIDATEALL);
-            m_Searcher.Continue();
-        }
-        });
+    if (!m_Searcher.Find([&](auto path, auto name, auto data) {
+            if (path == nullptr) {
+                PostMessage(WM_SEARCH_COMPLETE, m_Searcher.IsCancelled());
+            }
+            else if (m_Searcher.GetLastNotificationType() == RegistrySearcherNotificationType::BadUtf) {
+                m_BadUtfCount++;
+                m_Searcher.Continue();
+            }
+            else {
+                ListItem item{ path, name, data };
+                m_Items.push_back(item);
+                m_List.SetItemCountEx(static_cast<int>(m_Items.size()), LVSICF_NOSCROLL | LVSICF_NOINVALIDATEALL);
+                m_Searcher.Continue();
+            }
+        })) {
+        GetDlgItem(IDC_FIND).EnableWindow();
+        GetDlgItem(IDC_CANCEL).EnableWindow(FALSE);
+        m_Progress.ShowWindow(SW_HIDE);
+        auto err = m_Searcher.GetRegexCompileErrorMessage();
+        if (err.IsEmpty())
+            err = L"Invalid regex pattern.";
+        AtlMessageBox(m_hWnd, err.GetString(), IDS_APP_TITLE, MB_ICONERROR);
+        return 0;
+    }
 
     return 0;
 }
@@ -223,6 +260,25 @@ LRESULT CFindAllDlg::OnTextChanged(WORD, WORD wID, HWND, BOOL&) {
 }
 
 LRESULT CFindAllDlg::OnClick(WORD, WORD wID, HWND, BOOL&) {
+    if (wID == IDC_SEARCH_REGEX) {
+        bool regex = IsDlgButtonChecked(IDC_SEARCH_REGEX) == BST_CHECKED;
+        auto matchWhole = GetDlgItem(IDC_SEARCH_MATCHWHOLE);
+        if (regex) {
+            m_WholeStringsRestore = IsDlgButtonChecked(IDC_SEARCH_MATCHWHOLE) == BST_CHECKED;
+            m_HaveWholeStringsRestore = true;
+            CheckDlgButton(IDC_SEARCH_MATCHWHOLE, BST_UNCHECKED);
+            matchWhole.EnableWindow(FALSE);
+        }
+        else {
+            matchWhole.EnableWindow(TRUE);
+            CheckDlgButton(IDC_SEARCH_MATCHWHOLE, (m_HaveWholeStringsRestore && m_WholeStringsRestore) ? BST_CHECKED : BST_UNCHECKED);
+        }
+        return 0;
+    }
+    if (wID == IDC_SEARCH_MATCHWHOLE && GetDlgItem(IDC_SEARCH_MATCHWHOLE).IsWindowEnabled()) {
+        m_WholeStringsRestore = IsDlgButtonChecked(IDC_SEARCH_MATCHWHOLE) == BST_CHECKED;
+        m_HaveWholeStringsRestore = true;
+    }
     if (GetDlgItem(IDC_FIND).IsWindowEnabled()) {
         if (IsDlgButtonChecked(IDC_SEARCH_STD) == BST_UNCHECKED && IsDlgButtonChecked(IDC_SEARCH_REAL) == BST_UNCHECKED)
             GetDlgItem(IDC_FIND).EnableWindow(FALSE);
@@ -234,6 +290,14 @@ LRESULT CFindAllDlg::OnSearchComplete(UINT msg, WPARAM cancelled, LPARAM, BOOL&)
     GetDlgItem(IDC_FIND).EnableWindow();
     GetDlgItem(IDC_CANCEL).EnableWindow(FALSE);
     m_Progress.ShowWindow(SW_HIDE);
+    auto fatal = m_Searcher.GetFatalErrorMessage();
+    if (!fatal.IsEmpty())
+        AtlMessageBox(m_hWnd, fatal.GetString(), IDS_APP_TITLE, MB_ICONERROR);
+    if (m_BadUtfCount > 0) {
+        CString text;
+        text.Format(L"Skipped %u item(s) due to invalid UTF-16.", m_BadUtfCount);
+        AtlMessageBox(m_hWnd, text.GetString(), IDS_APP_TITLE, MB_ICONWARNING);
+    }
     return 0;
 }
 

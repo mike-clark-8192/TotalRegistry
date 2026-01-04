@@ -1,3 +1,6 @@
 [submodule "WTLHelper"]
 	path = WTLHelper
 	url = https://github.com/zodiacon/WTLHelper
+[submodule "PCRE2"]
+	path = PCRE2
+	url = https://github.com/PCRE2Project/pcre2.git

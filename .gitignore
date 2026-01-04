@@ -320,6 +320,12 @@ __pycache__/
 # tools/**
 # !tools/packages.config
 
+# Local tooling (downloaded)
+tools/nuget/nuget.exe
+
+# Local diagnostics
+_vswhere_*.json
+
 # Tabs Studio
 *.tss
 

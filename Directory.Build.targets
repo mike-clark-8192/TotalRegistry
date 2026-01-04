@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    Repo-wide build glue for native deps.
+
+    This repo consumes WTL/WIL/Detours via NuGet packages restored into:
+      WTLHelper\packages\
+
+    We import those packages' .targets here so the submodule project(s) build
+    without any per-user VC++ property sheet setup.
+  -->
+
+  <!-- Some native NuGet .targets (e.g. Detours) key off $(PlatformTarget). -->
+  <PropertyGroup>
+    <PlatformTarget Condition="'$(PlatformTarget)'=='' and '$(Platform)'=='Win32'">x86</PlatformTarget>
+    <PlatformTarget Condition="'$(PlatformTarget)'=='' and '$(Platform)'!='' and '$(Platform)'!='Win32'">$(Platform)</PlatformTarget>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TotalRegistryPackagesDir>$(MSBuildThisFileDirectory)WTLHelper\packages\</TotalRegistryPackagesDir>
+    <_TotalRegistryGuiProjects Condition="'$(MSBuildProjectName)'=='WTLHelper' or '$(MSBuildProjectName)'=='RegExp'">true</_TotalRegistryGuiProjects>
+  </PropertyGroup>
+
+  <!--
+    Avoid MSVC /GL (LTCG) object incompatibilities when projects are built with
+    different toolsets (WTLHelper.vcxproj is v143; RegExp.vcxproj is v145).
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)'=='WTLHelper'">
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(MSBuildProjectName)'=='WTLHelper'">
+    <ClCompile>
+      <WholeProgramOptimization>false</WholeProgramOptimization>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <Import
+    Project="$(TotalRegistryPackagesDir)wtl.10.0.10320\build\native\wtl.targets"
+    Condition="'$(_TotalRegistryGuiProjects)'=='true' and Exists('$(TotalRegistryPackagesDir)wtl.10.0.10320\build\native\wtl.targets')" />
+
+  <Import
+    Project="$(TotalRegistryPackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.220914.1\build\native\Microsoft.Windows.ImplementationLibrary.targets"
+    Condition="'$(_TotalRegistryGuiProjects)'=='true' and Exists('$(TotalRegistryPackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.220914.1\build\native\Microsoft.Windows.ImplementationLibrary.targets')" />
+
+  <Import
+    Project="$(TotalRegistryPackagesDir)Detours.4.0.1\build\native\Detours.targets"
+    Condition="'$(_TotalRegistryGuiProjects)'=='true' and Exists('$(TotalRegistryPackagesDir)Detours.4.0.1\build\native\Detours.targets')" />
+
+  <!--
+    Detours NuGet ships detours.h at the include root. Upstream code uses
+    <detours/detours.h>, so provide a tiny shim include directory.
+  -->
+  <ItemDefinitionGroup Condition="'$(_TotalRegistryGuiProjects)'=='true'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)third_party\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <Target Name="TotalRegistry_CheckNativeDeps" BeforeTargets="PrepareForBuild" Condition="'$(_TotalRegistryGuiProjects)'=='true'">
+    <Error
+      Condition="!Exists('$(TotalRegistryPackagesDir)wtl.10.0.10320\build\native\wtl.targets')"
+      Text="Missing native NuGet dependencies (WTL). Run: pwsh -File scripts\\restore-native-deps.ps1" />
+    <Error
+      Condition="!Exists('$(TotalRegistryPackagesDir)Microsoft.Windows.ImplementationLibrary.1.0.220914.1\\build\\native\\Microsoft.Windows.ImplementationLibrary.targets')"
+      Text="Missing native NuGet dependencies (WIL). Run: pwsh -File scripts\\restore-native-deps.ps1" />
+    <Error
+      Condition="!Exists('$(TotalRegistryPackagesDir)Detours.4.0.1\\build\\native\\Detours.targets')"
+      Text="Missing native NuGet dependencies (Detours). Run: pwsh -File scripts\\restore-native-deps.ps1" />
+  </Target>
+</Project>
